@@ -189,6 +189,8 @@
 
   <script>
     const WHATSAPP_NUMBER = '201270927246';
+    // اختياري: ضع رابط Google Apps Script (/exec) هنا كبديل احتياطي إذا لم تُعرّف sheet.js الدالة
+    const SHEET_WEBAPP_URL = '';
 
     const LOGO_CANDIDATES = [
       'logo.webp',
@@ -604,6 +606,28 @@
       }
     }
 
+    function dispatchOrderToSheet(orderPayload) {
+      if (typeof window.sendOrderToGoogleSheet === 'function') {
+        try {
+          window.sendOrderToGoogleSheet(orderPayload);
+          return;
+        } catch (err) {
+          console.error('sendOrderToGoogleSheet error:', err);
+        }
+      }
+
+      const endpoint = (window.SHEET_WEBAPP_URL || SHEET_WEBAPP_URL || '').trim();
+      if (endpoint && typeof fetch === 'function') {
+        fetch(endpoint, {
+          method: 'POST',
+          mode: 'no-cors',
+          keepalive: true,
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(orderPayload)
+        }).catch(err => console.error('Sheet fallback fetch error:', err));
+      }
+    }
+
     function checkoutWhatsApp() {
       if (!cart.length) {
         alert('أضف منتجاً واحداً على الأقل قبل تأكيد الحجز.');
@@ -637,16 +661,14 @@
 
       const total = itemsWithTotals.reduce((sum, i) => sum + i.lineTotal, 0);
 
-      if (typeof sendOrderToGoogleSheet === 'function') {
-        sendOrderToGoogleSheet({
-          name,
-          phone,
-          address,
-          items: itemsWithTotals,
-          total,
-          source: 'Dora Store Web'
-        });
-      }
+      dispatchOrderToSheet({
+        name,
+        phone,
+        address,
+        items: itemsWithTotals,
+        total,
+        source: 'Dora Store Web'
+      });
 
       const lines = [
         'طلب جديد من Dora Store:',
